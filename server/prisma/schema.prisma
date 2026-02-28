@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql" 
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id    Int    @id @default(autoincrement()) @db.TinyInt
+  name  String @unique @db.VarChar(32)
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id              Int      @id @default(autoincrement())
+  username        String   @unique @db.VarChar(50)
+  email           String   @unique @db.VarChar(120)
+  password_hash   String   @db.VarChar(255)
+  role_id         Int      @db.TinyInt
+  fidelity_points Int      @default(0)
+  loyalty_points  Int      @default(0)
+  total_gains     Decimal  @default(0.00) @db.Decimal(12, 2)
+  total_losses    Decimal  @default(0.00) @db.Decimal(12, 2)
+  total_profit    Decimal  @default(0.00) @db.Decimal(12, 2)
+  created_at      DateTime @default(now()) @db.Timestamp(0)
+
+  role            Role             @relation(fields: [role_id], references: [id])
+  picks           Pick[]
+  resolutions     PickResolution[]
+
+  @@map("users")
+}
+
+model League {
+  id      Int          @id @default(autoincrement())
+  name    String       @db.VarChar(120)
+  country String?      @db.VarChar(80)
+  season  Int?         @db.Year
+  teams   LeagueTeam[]
+  picks   Pick[]
+
+  @@map("leagues")
+}
+
+model Team {
+  id        Int          @id @default(autoincrement())
+  name      String       @db.VarChar(120)
+  country   String?      @db.VarChar(80)
+  logo_url  String?      @db.VarChar(255)
+  
+  leagues   LeagueTeam[]
+  teamForms TeamForm[]
+
+  // Relaciones para Picks (Local y Visitante)
+  picksHome Pick[] @relation("HomeTeam")
+  picksAway Pick[] @relation("AwayTeam")
+
+  pickSamples PickTeamSample[]
+
+  @@map("teams")
+}
+
+model LeagueTeam {
+  league_id Int
+  team_id   Int
+  season    Int  @db.Year
+
+  league League @relation(fields: [league_id], references: [id])
+  team   Team   @relation(fields: [team_id], references: [id])
+
+  @@id([league_id, team_id, season])
+  @@map("league_teams")
+}
+
+model TeamForm {
+  id                   BigInt   @id @default(autoincrement())
+  team_id              Int
+  season               Int?     @db.Year
+  sample_size          Int      @default(5) @db.TinyInt
+  source               String   @default("manual") // enum('manual', 'api')
+  totals_goals_for     Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_goals_against Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_shots         Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_shots_ot      Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_corners       Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_yellow        Decimal? @default(0.00) @db.Decimal(6, 2)
+  totals_red           Decimal? @default(0.00) @db.Decimal(6, 2)
+  avg_goals_for        Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_goals_against    Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_shots            Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_shots_ot         Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_corners          Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_yellow           Decimal? @default(0.00) @db.Decimal(5, 2)
+  avg_red              Decimal? @default(0.00) @db.Decimal(5, 2)
+  as_of_date           DateTime? @db.Date
+  updated_at           DateTime @default(now()) @updatedAt @db.Timestamp(0)
+
+  team      Team   @relation(fields: [team_id], references: [id])
+  picksHome Pick[] @relation("HomeForm")
+  picksAway Pick[] @relation("AwayForm")
+
+  @@unique([team_id, season, sample_size, source])
+  @@map("team_form")
+}
+
+model Pick {
+  id                     Int       @id @default(autoincrement()) @db.UnsignedInt
+  user_id                Int
+  fixture_id             Int?      @db.UnsignedInt
+  league_id              Int
+  match_date             DateTime  @db.DateTime(0)
+  home_team_id           Int
+  away_team_id           Int
+  home_form_id           BigInt?
+  away_form_id           BigInt?
+  created_at             DateTime  @default(now()) @db.Timestamp(0)
+  note                   String?   @db.Text
+  
+  avg_home_goals_for     Decimal?  @db.Decimal(5, 2)
+  avg_home_goals_against   Decimal?  @db.Decimal(5, 2)
+  avg_home_shots           Decimal?  @db.Decimal(5, 2)
+  avg_home_shots_ot        Decimal?  @db.Decimal(5, 2)
+  avg_home_corners         Decimal?  @db.Decimal(5, 2)
+  avg_home_yellow          Decimal?  @db.Decimal(5, 2)
+  avg_home_red             Decimal?  @db.Decimal(5, 2)
+
+  avg_away_goals_for       Decimal?  @db.Decimal(5, 2)
+  avg_away_goals_against   Decimal?  @db.Decimal(5, 2)
+  avg_away_shots           Decimal?  @db.Decimal(5, 2)
+  avg_away_shots_ot        Decimal?  @db.Decimal(5, 2)
+  avg_away_corners         Decimal?  @db.Decimal(5, 2)
+  avg_away_yellow          Decimal?  @db.Decimal(5, 2)
+  avg_away_red             Decimal?  @db.Decimal(5, 2)
+
+  avg_both_goals_for       Decimal?  @db.Decimal(5, 2)
+  avg_both_goals_against   Decimal?  @db.Decimal(5, 2)
+  
+  bet_enabled            Boolean   @default(false)
+  bet_stake              Decimal?  @db.Decimal(10, 2)
+  bet_odds               Decimal?  @db.Decimal(10, 2)
+  bet_potential_gain     Decimal?  @db.Decimal(12, 2)
+  resolved               Boolean   @default(false)
+  result_status          String?   // enum('WIN', 'LOSS', 'VOID')
+  resolved_at            DateTime? @db.DateTime(0)
+
+  user         User              @relation(fields: [user_id], references: [id])
+  league       League            @relation(fields: [league_id], references: [id])
+  home_team    Team              @relation("HomeTeam", fields: [home_team_id], references: [id])
+  away_team    Team              @relation("AwayTeam", fields: [away_team_id], references: [id])
+  home_form    TeamForm?         @relation("HomeForm", fields: [home_form_id], references: [id])
+  away_form    TeamForm?         @relation("AwayForm", fields: [away_form_id], references: [id])
+  
+  lines        PickLine[]
+  resolutions  PickResolution[]
+  teamSamples  PickTeamSample[]
+
+  @@map("picks")
+}
+
+model PickLine {
+  id             BigInt   @id @default(autoincrement())
+  pick_id        Int      @db.UnsignedInt // Relacionado con Pick.id (Int)
+  label          String   @db.VarChar(120)
+  value_str      String?  @db.VarChar(50)
+  to_bet         Boolean  @default(false)
+  stake          Decimal? @db.Decimal(10, 2)
+  odds           Decimal? @db.Decimal(8, 2)
+  potential_gain Decimal? @db.Decimal(12, 2)
+  status         String?  @default("pending") // enum('pending', 'won', 'lost')
+  result_input   String?  @db.LongText
+
+  pick Pick @relation(fields: [pick_id], references: [id])
+
+  @@map("pick_lines")
+}
+
+model PickResolution {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  pick_id       Int      @db.UnsignedInt
+  user_id       Int
+  status        String   // enum('WIN', 'LOSS', 'VOID')
+  score_home    Int      @default(0) @db.UnsignedInt
+  score_away    Int      @default(0) @db.UnsignedInt
+  total_goals   Int      @default(0) @db.UnsignedInt
+  profit_delta  Decimal  @default(0.00) @db.Decimal(12, 2)
+  loyalty_delta Int      @default(0)
+  details_json  String?  @db.LongText
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+
+  pick Pick @relation(fields: [pick_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("pick_resolutions")
+}
+
+model PickTeamSample {
+  id            BigInt   @id @default(autoincrement())
+  pick_id       Int      @db.UnsignedInt
+  team_id       Int
+  sample_index  Int      @db.TinyInt
+  goals_for     Decimal  @default(0.00) @db.Decimal(5, 2)
+  goals_against Decimal  @default(0.00) @db.Decimal(5, 2)
+  shots         Decimal  @default(0.00) @db.Decimal(6, 2)
+  shots_ot      Decimal  @default(0.00) @db.Decimal(6, 2)
+  corners       Decimal  @default(0.00) @db.Decimal(6, 2)
+  yellow        Decimal  @default(0.00) @db.Decimal(6, 2)
+  red           Decimal  @default(0.00) @db.Decimal(6, 2)
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+
+  pick Pick @relation(fields: [pick_id], references: [id])
+  team Team @relation(fields: [team_id], references: [id])
+
+  @@unique([pick_id, team_id, sample_index])
+  @@map("pick_team_samples")
+}
